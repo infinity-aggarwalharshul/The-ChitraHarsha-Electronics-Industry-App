@@ -1,0 +1,2487 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The ChitraHarsha Vidyut - Pioneering India's AI-Driven Future</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide.js"></script>
+
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #050816; /* Dark space blue */
+        color: #e0e0e0;
+      }
+
+      /* Hide all main sections by default */
+      .main-section {
+        display: none;
+      }
+
+      /* Show the active section */
+      .main-section.active {
+        display: block;
+      }
+
+      /* Custom Glow Effect */
+      .hero-glow {
+        text-shadow: 0 0 10px rgba(66, 153, 225, 0.7),
+          0 0 20px rgba(66, 153, 225, 0.5), 0 0 30px rgba(66, 153, 225, 0.3);
+      }
+
+      /* Lightning/Energy Effect Container */
+      .energy-bg {
+        position: relative;
+        overflow: hidden;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(10, 25, 47, 0.8) 0%,
+          #050816 70%
+        );
+      }
+
+      /* Simple animated energy particle */
+      .particle {
+        position: absolute;
+        width: 2px;
+        height: 2px;
+        background: #4299e1; /* blue-400 */
+        border-radius: 50%;
+        opacity: 0;
+        animation: float 10s infinite linear;
+      }
+
+      @keyframes float {
+        0% {
+          transform: translateY(0) translateX(0);
+          opacity: 0;
+        }
+        10% {
+          opacity: 1;
+        }
+        90% {
+          opacity: 1;
+        }
+        100% {
+          transform: translateY(-100vh) translateX(50vw);
+          opacity: 0;
+        }
+      }
+
+      /* Crypto price colors */
+      .price-up {
+        color: #22c55e; /* green-500 */
+      }
+      .price-down {
+        color: #ef4444; /* red-500 */
+      }
+
+      /* Content Spacing */
+      .content-injection-area h3 {
+        margin-bottom: 1rem; /* mb-4 */
+      }
+      .content-injection-area h4 {
+        margin-top: 1.5rem; /* mt-6 */
+        margin-bottom: 0.75rem; /* mb-3 */
+      }
+      .content-injection-area p {
+        margin-bottom: 1.25rem; /* mb-5 */
+      }
+      .content-injection-area .faq-item {
+        margin-bottom: 2rem; /* mb-8 */
+      }
+    </style>
+  </head>
+  <body class="antialiased">
+    <!-- Firebase SDKs -->
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+      import {
+        getAuth,
+        onAuthStateChanged,
+        createUserWithEmailAndPassword,
+        signInWithEmailAndPassword,
+        signOut,
+        signInWithCustomToken,
+        signInAnonymously,
+      } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+      import {
+        getFirestore,
+        doc,
+        setDoc,
+        getDoc,
+        setLogLevel,
+      } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+      // --- GLOBAL VARIABLES ---
+      let auth, db, app, userId, userProfile;
+
+      // --- FIREBASE CONFIG & APP ID ---
+      const appId =
+        typeof __app_id !== "undefined" ? __app_id : "default-app-id";
+      let firebaseConfig;
+      try {
+        firebaseConfig = JSON.parse(
+          typeof __firebase_config !== "undefined" ? __firebase_config : "{}"
+        );
+      } catch (e) {
+        console.error("Firebase config is not valid JSON.", e);
+        firebaseConfig = {}; // Fallback
+      }
+
+      // --- INITIALIZE APP ---
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        setLogLevel("debug");
+        console.log("Firebase Initialized Successfully.");
+      } catch (e) {
+        console.error("Error initializing Firebase: ", e);
+        showMessage(
+          "Error: Could not connect to services. Please refresh.",
+          "error"
+        );
+      }
+
+      // --- AUTHENTICATION LISTENER ---
+      onAuthStateChanged(auth, async (user) => {
+        if (user) {
+          userId = user.uid;
+          console.log("User is signed in:", userId);
+
+          // Fetch user profile
+          try {
+            const userDocRef = doc(
+              db,
+              `artifacts/${appId}/users/${userId}/profile`,
+              "data"
+            );
+            const docSnap = await getDoc(userDocRef);
+            if (docSnap.exists()) {
+              userProfile = docSnap.data();
+              console.log("User profile found:", userProfile);
+              updateDashboardUI(user);
+            } else {
+              console.log("No user profile found, treating as new user.");
+              userProfile = { email: user.email }; // Basic profile
+              updateDashboardUI(user);
+            }
+          } catch (e) {
+            console.error("Error fetching user profile:", e);
+            showMessage("Error fetching your profile.", "error");
+            userProfile = { email: user.email };
+            updateDashboardUI(user);
+          }
+
+          // Update UI for logged-in state
+          document.getElementById("login-button").style.display = "none";
+          document.getElementById("register-button").style.display = "none";
+          document.getElementById("dashboard-button").style.display =
+            "inline-flex";
+          document.getElementById("logout-button").style.display =
+            "inline-flex";
+        } else {
+          userId = null;
+          userProfile = null;
+          console.log("User is signed out.");
+
+          // Update UI for logged-out state
+          document.getElementById("login-button").style.display = "inline-flex";
+          document.getElementById("register-button").style.display =
+            "inline-flex";
+          document.getElementById("dashboard-button").style.display = "none";
+          document.getElementById("logout-button").style.display = "none";
+
+          // If user is logged out, show the home section
+          if (
+            document
+              .getElementById("dashboard-section")
+              .classList.contains("active") ||
+            document
+              .getElementById("market-section")
+              .classList.contains("active")
+          ) {
+            showSection("home-section");
+          }
+        }
+      });
+
+      // --- INITIAL AUTH ---
+      async function attemptInitialAuth() {
+        if (!auth) {
+          console.error("Auth is not initialized.");
+          return;
+        }
+        try {
+          if (
+            typeof __initial_auth_token !== "undefined" &&
+            __initial_auth_token
+          ) {
+            console.log("Signing in with custom token.");
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            console.log("Signing in anonymously.");
+            await signInAnonymously(auth);
+          }
+        } catch (error) {
+          console.error("Error during initial authentication:", error);
+          showMessage("Authentication service error. Please refresh.", "error");
+        }
+      }
+
+      // --- AUTH FUNCTIONS ---
+      window.handleRegister = async () => {
+        const email = document.getElementById("reg-email").value;
+        const password = document.getElementById("reg-password").value;
+        const passwordConfirm = document.getElementById(
+          "reg-password-confirm"
+        ).value;
+
+        // Simple validation
+        if (password !== passwordConfirm) {
+          showMessage("Passwords do not match.", "error");
+          return;
+        }
+        if (password.length < 8) {
+          showMessage("Password must be at least 8 characters.", "error");
+          return;
+        }
+
+        // Get all data from the form
+        const userType = document.querySelector(
+          'input[name="userType"]:checked'
+        ).value;
+        const userData = {
+          email: email,
+          address: document.getElementById("reg-address").value,
+          city: document.getElementById("reg-city").value,
+          state: document.getElementById("reg-state").value,
+          pincode: document.getElementById("reg-pincode").value,
+          mobile: document.getElementById("reg-mobile").value,
+          idProof: document.getElementById("reg-id-proof").value,
+          bankAccount: document.getElementById("reg-bank-account").value,
+          bankName: document.getElementById("reg-bank-name").value,
+          ifsc: document.getElementById("reg-ifsc").value,
+          userType: userType,
+          department:
+            userType === "applicant"
+              ? document.getElementById("reg-department").value
+              : null,
+          createdAt: new Date().toISOString(),
+        };
+
+        // Basic validation for required fields
+        if (
+          !userData.email ||
+          !userData.address ||
+          !userData.mobile ||
+          !userData.idProof ||
+          !userData.bankAccount
+        ) {
+          showMessage("Please fill out all required fields.", "error");
+          return;
+        }
+
+        if (userType === "applicant" && !userData.department) {
+          showMessage(
+            "Please select a department you are applying to.",
+            "error"
+          );
+          return;
+        }
+
+        const regButton = document.getElementById("register-submit-button");
+        regButton.disabled = true;
+        regButton.textContent = "Registering...";
+
+        try {
+          // 1. Create user in Auth
+          const userCredential = await createUserWithEmailAndPassword(
+            auth,
+            email,
+            password
+          );
+          const user = userCredential.user;
+          console.log("User created in Auth:", user.uid);
+
+          // 2. Save user data to Firestore
+          // We use a specific doc "data" inside the user's private collection
+          const userDocRef = doc(
+            db,
+            `artifacts/${appId}/users/${user.uid}/profile`,
+            "data"
+          );
+          await setDoc(userDocRef, userData);
+
+          console.log("User profile saved to Firestore.");
+          showMessage(
+            "Registration successful! You are now logged in.",
+            "success"
+          );
+          hideModal("auth-modal");
+        } catch (error) {
+          console.error("Registration error:", error);
+          showMessage(error.message, "error");
+        } finally {
+          regButton.disabled = false;
+          regButton.textContent = "Create Account";
+        }
+      };
+
+      window.handleLogin = async () => {
+        const email = document.getElementById("login-email").value;
+        const password = document.getElementById("login-password").value;
+
+        const loginButton = document.getElementById("login-submit-button");
+        loginButton.disabled = true;
+        loginButton.textContent = "Logging In...";
+
+        try {
+          await signInWithEmailAndPassword(auth, email, password);
+          console.log("Login successful.");
+          showMessage("Login successful! Welcome back.", "success");
+          hideModal("auth-modal");
+        } catch (error) {
+          console.error("Login error:", error);
+          showMessage(error.message, "error");
+        } finally {
+          loginButton.disabled = false;
+          loginButton.textContent = "Login";
+        }
+      };
+
+      window.handleLogout = async () => {
+        try {
+          await signOut(auth);
+          console.log("Logout successful.");
+          showMessage("You have been logged out.", "success");
+          showSection("home-section"); // Go back to home on logout
+        } catch (error) {
+          console.error("Logout error:", error);
+          showMessage(error.message, "error");
+        }
+      };
+
+      // --- UI & NAVIGATION ---
+      window.showSection = (sectionId) => {
+        // Hide all sections
+        document.querySelectorAll(".main-section").forEach((section) => {
+          section.classList.remove("active");
+        });
+        // Show target section
+        const targetSection = document.getElementById(sectionId);
+        if (targetSection) {
+          targetSection.classList.add("active");
+        } else {
+          console.error("Section not found:", sectionId);
+          document.getElementById("home-section").classList.add("active"); // Fallback
+        }
+        // Close mobile menu
+        document.getElementById("mobile-menu").classList.add("hidden");
+      };
+
+      window.showModal = (modalId) => {
+        document.getElementById(modalId)?.classList.remove("hidden");
+      };
+      window.hideModal = (modalId) => {
+        document.getElementById(modalId)?.classList.add("hidden");
+      };
+
+      window.showMessage = (message, type = "info") => {
+        const modal = document.getElementById("message-modal");
+        const title = document.getElementById("message-title");
+        const text = document.getElementById("message-text");
+        const icon = document.getElementById("message-icon");
+
+        if (!modal || !title || !text || !icon) return;
+
+        text.textContent = message;
+
+        // Clear previous styles
+        title.classList.remove(
+          "text-green-600",
+          "text-red-600",
+          "text-blue-600"
+        );
+        icon.innerHTML = "";
+
+        if (type === "success") {
+          title.textContent = "Success";
+          title.classList.add("text-green-600");
+          icon.innerHTML = `<svg class="h-6 w-6 text-green-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>`;
+        } else if (type === "error") {
+          title.textContent = "Error";
+          title.classList.add("text-red-600");
+          icon.innerHTML = `<svg class="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></svg>`;
+        } else {
+          title.textContent = "Notification";
+          title.classList.add("text-blue-600");
+          icon.innerHTML = `<svg class="h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>`;
+        }
+
+        showModal("message-modal");
+      };
+
+      // --- DASHBOARD UI ---
+      function updateDashboardUI(user) {
+        document.getElementById("dashboard-welcome").textContent = `Welcome, ${
+          userProfile.email || user.email
+        }!`;
+        document.getElementById("profile-email").textContent =
+          userProfile.email || "N/A";
+        document.getElementById("profile-mobile").textContent =
+          userProfile.mobile || "N/A";
+        document.getElementById("profile-id").textContent = userProfile.idProof
+          ? "********"
+          : "N/A";
+        document.getElementById("profile-bank").textContent =
+          userProfile.bankAccount ? "********" : "N/A";
+        document.getElementById("profile-user-type").textContent =
+          userProfile.userType || "Customer";
+
+        const departmentEl = document.getElementById(
+          "profile-department-wrapper"
+        );
+        if (userProfile.department) {
+          document.getElementById("profile-department").textContent =
+            userProfile.department;
+          departmentEl.style.display = "block";
+        } else {
+          departmentEl.style.display = "none";
+        }
+
+        // Placeholder for QR code generation
+        document.getElementById(
+          "virtual-id-qr"
+        ).innerHTML = `<img src="https://placehold.co/200x200/ffffff/050816?text=Virtual+ID+QR%0A(User+${userId.substring(
+          0,
+          6
+        )})" alt="Virtual ID QR Code">`;
+
+        // Update security center timestamp
+        document.getElementById(
+          "security-timestamp"
+        ).textContent = `*System scans are simulated. Last check: ${new Date().toLocaleString()}`;
+
+        // Show employee/admin portals based on userType
+        if (
+          userProfile.userType === "employee" ||
+          userProfile.userType === "applicant"
+        ) {
+          document.getElementById("employee-portal-section").style.display =
+            "block";
+          document.getElementById("admin-portal-section").style.display =
+            "none";
+        } else if (userProfile.userType === "admin") {
+          document.getElementById("employee-portal-section").style.display =
+            "block";
+          document.getElementById("admin-portal-section").style.display =
+            "block";
+        } else {
+          document.getElementById("employee-portal-section").style.display =
+            "none";
+          document.getElementById("admin-portal-section").style.display =
+            "none";
+        }
+      }
+
+      // --- AUTH MODAL TABS ---
+      window.showAuthTab = (tabName) => {
+        // Hide all tabs
+        document.getElementById("login-tab").style.display = "none";
+        document.getElementById("register-tab").style.display = "none";
+        // Deactivate all buttons
+        document
+          .getElementById("login-tab-button")
+          .classList.remove("bg-gray-700", "text-white");
+        document
+          .getElementById("login-tab-button")
+          .classList.add("bg-gray-800", "text-gray-400");
+        document
+          .getElementById("register-tab-button")
+          .classList.remove("bg-gray-700", "text-white");
+        document
+          .getElementById("register-tab-button")
+          .classList.add("bg-gray-800", "text-gray-400");
+
+        // Show target tab
+        document.getElementById(`${tabName}-tab`).style.display = "block";
+        document
+          .getElementById(`${tabName}-tab-button`)
+          .classList.add("bg-gray-700", "text-white");
+        document
+          .getElementById(`${tabName}-tab-button`)
+          .classList.remove("bg-gray-800", "text-gray-400");
+      };
+
+      // --- REGISTRATION FORM LOGIC ---
+      window.handleUserTypeChange = () => {
+        const userType = document.querySelector(
+          'input[name="userType"]:checked'
+        ).value;
+        const departmentGroup = document.getElementById("reg-department-group");
+        if (userType === "applicant") {
+          departmentGroup.style.display = "block";
+        } else {
+          departmentGroup.style.display = "none";
+        }
+      };
+
+      // --- AI CHAT (GEMINI API) ---
+      const systemPrompt = `You are 'Vidyut,' the advanced AI assistant for The ChitraHarsha Vidyut, a premier 'Made in India' electronics and technology company. 
+        "Vidyut" is Sanskrit for electricity.
+        You are helpful, polite, and an expert on our products and services.
+        Our key product lines include:
+        1.  ChitraHarsha Immersive Home Theatres: State-of-the-art sound and visual systems.
+        2.  AI-Powered Smart Devices: Smart home hubs, speakers, and appliances.
+        3.  B2B AI/ML Modules: Proprietary AI models for commercial use.
+        Our R&D department is working on "Project 'Vidyut'," which researches ambient RF energy harvesting.
+        You must adhere to all Indian government guidelines and data privacy (DPDP Act) principles in your responses.
+        Be concise and helpful.`;
+
+      const apiKey = ""; // API key is handled by the environment
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+      // Exponential backoff
+      async function fetchWithBackoff(url, options, retries = 3, delay = 1000) {
+        try {
+          const response = await fetch(url, options);
+          if (!response.ok) {
+            if (response.status === 429 && retries > 0) {
+              // Too Many Requests
+              console.warn(`Rate limited. Retrying in ${delay}ms...`);
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              return fetchWithBackoff(url, options, retries - 1, delay * 2);
+            }
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          return response.json();
+        } catch (error) {
+          console.error("Fetch error:", error);
+          if (retries > 0) {
+            console.warn(`Fetch error. Retrying in ${delay}ms...`);
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            return fetchWithBackoff(url, options, retries - 1, delay * 2);
+          }
+          throw error;
+        }
+      }
+
+      window.handleAIChat = async () => {
+        const chatInput = document.getElementById("ai-chat-input");
+        const chatBox = document.getElementById("ai-chat-box");
+        const sendButton = document.getElementById("ai-chat-send");
+        const userQuery = chatInput.value;
+
+        if (!userQuery.trim()) return;
+
+        // Display user message
+        chatBox.innerHTML += `<div class="text-right mb-2"><span class="bg-blue-600 text-white rounded-lg px-4 py-2 inline-block">${userQuery}</span></div>`;
+        chatInput.value = "";
+        sendButton.disabled = true;
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        // Display loading indicator
+        chatBox.innerHTML += `<div id="ai-loading" class="text-left mb-2"><span class="bg-gray-700 text-gray-300 rounded-lg px-4 py-2 inline-block">Vidyut is thinking...</span></div>`;
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        const payload = {
+          contents: [{ parts: [{ text: userQuery }] }],
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
+          },
+        };
+
+        try {
+          const result = await fetchWithBackoff(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+          // Remove loading indicator
+          document.getElementById("ai-loading")?.remove();
+
+          if (text) {
+            // Display AI message
+            chatBox.innerHTML += `<div class="text-left mb-2"><span class="bg-gray-700 text-gray-300 rounded-lg px-4 py-2 inline-block">${text}</span></div>`;
+          } else {
+            throw new Error("Invalid response from AI.");
+          }
+        } catch (error) {
+          console.error("AI Chat Error:", error);
+          document.getElementById("ai-loading")?.remove();
+          chatBox.innerHTML += `<div class="text-left mb-2"><span class="bg-red-700 text-white rounded-lg px-4 py-2 inline-block">Sorry, I'm having trouble connecting. Please try again.</span></div>`;
+        } finally {
+          sendButton.disabled = false;
+          chatBox.scrollTop = chatBox.scrollHeight;
+        }
+      };
+
+      // --- MARKET DATA SIMULATION ---
+      const mockRates = {
+        USD: { INR: 83.5, EUR: 0.92, USD: 1 },
+        INR: { USD: 0.012, EUR: 0.011, INR: 1 },
+        EUR: { USD: 1.08, INR: 90.75, EUR: 1 },
+      };
+
+      window.convertCurrency = () => {
+        const fromCurrency = document.getElementById("currency-from").value;
+        const toCurrency = document.getElementById("currency-to").value;
+        const fromAmount = parseFloat(
+          document.getElementById("currency-from-amount").value
+        );
+        const toAmountEl = document.getElementById("currency-to-amount");
+
+        if (isNaN(fromAmount)) {
+          toAmountEl.value = "";
+          return;
+        }
+
+        const rate = mockRates[fromCurrency][toCurrency];
+        const result = fromAmount * rate;
+        toAmountEl.value = result.toFixed(2);
+      };
+
+      // Crypto simulation
+      let mockCrypto = {
+        BTC: 65000.0,
+        ETH: 3500.0,
+        CHC: 1.0,
+      };
+
+      function updateCryptoPrices() {
+        Object.keys(mockCrypto).forEach((key) => {
+          const el = document.getElementById(`crypto-${key}`);
+          const change = (Math.random() - 0.5) * (mockCrypto[key] * 0.001); // 0.1% change
+          mockCrypto[key] += change;
+
+          const priceString = mockCrypto[key].toFixed(2);
+          const changeString = change.toFixed(2);
+
+          if (el) {
+            el.textContent = `$${priceString}`;
+            const changeEl = document.getElementById(`crypto-${key}-change`);
+            if (change > 0) {
+              changeEl.textContent = `+${changeString}`;
+              changeEl.className = "text-xs price-up";
+            } else {
+              changeEl.textContent = `${changeString}`;
+              changeEl.className = "text-xs price-down";
+            }
+          }
+        });
+      }
+
+      setInterval(updateCryptoPrices, 3000); // Update prices every 3 seconds
+
+      // --- PAGE INITIALIZATION ---
+      document.addEventListener("DOMContentLoaded", () => {
+        // Setup particle background
+        const bg = document.getElementById("hero-bg");
+        for (let i = 0; i < 50; i++) {
+          const particle = document.createElement("div");
+          particle.className = "particle";
+          particle.style.left = `${Math.random() * 100}%`;
+          particle.style.top = `${Math.random() * 100}%`;
+          particle.style.animationDelay = `${Math.random() * 10}s`;
+          particle.style.animationDuration = `${5 + Math.random() * 5}s`;
+          bg.appendChild(particle);
+        }
+
+        // Set default section
+        showSection("home-section");
+
+        // Setup nav links
+        document.querySelectorAll("[data-nav]").forEach((link) => {
+          link.addEventListener("click", (e) => {
+            e.preventDefault();
+            const sectionId = e.currentTarget.getAttribute("data-nav");
+            showSection(sectionId);
+          });
+        });
+
+        // Setup modal triggers
+        document
+          .getElementById("login-button")
+          .addEventListener("click", () => {
+            showModal("auth-modal");
+            showAuthTab("login");
+          });
+        document
+          .getElementById("register-button")
+          .addEventListener("click", () => {
+            showModal("auth-modal");
+            showAuthTab("register");
+          });
+
+        // Mobile menu toggle
+        document
+          .getElementById("mobile-menu-button")
+          .addEventListener("click", () => {
+            document.getElementById("mobile-menu").classList.toggle("hidden");
+          });
+
+        // Populate Legal Content
+        populateLegalContent();
+
+        // Populate About Us Content
+        populateAboutContent();
+
+        // Attempt initial auth
+        attemptInitialAuth();
+
+        // Setup currency converter
+        document
+          .getElementById("currency-from")
+          .addEventListener("change", convertCurrency);
+        document
+          .getElementById("currency-to")
+          .addEventListener("change", convertCurrency);
+        document
+          .getElementById("currency-from-amount")
+          .addEventListener("input", convertCurrency);
+
+        // Setup registration form listeners
+        document.querySelectorAll('input[name="userType"]').forEach((radio) => {
+          radio.addEventListener("change", handleUserTypeChange);
+        });
+        handleUserTypeChange(); // Set initial state
+      });
+
+      function populateAboutContent() {
+        document.getElementById("about-content").innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                    <div>
+                        <span class="text-blue-400 font-semibold">About Us</span>
+                        <h2 class="text-4xl font-extrabold text-white mt-2 mb-6">Pioneering India's Tech Future</h2>
+                        <p>
+                            <strong>The ChitraHarsha Vidyut</strong> is more than an electronics company; it is a 'Made in India' dream. Founded on the principles of innovation, quality, and self-reliance, our mission is to place India at the forefront of the global technology revolution.
+                        </p>
+                        <p>
+                            From advanced AI/ML modules that empower businesses to immersive home theatre systems that enrich lives, every product we build is a testament to Indian engineering and ingenuity.
+                        </p>
+                        <p>
+                            We are deeply committed to all Indian government regulations, including the DPDP Act for data privacy and BIS standards for product quality.
+                        </p>
+                    </div>
+                    <div class="space-y-6">
+                        <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                            <i data-lucide="rocket" class="h-10 w-10 text-blue-400 mb-3"></i>
+                            <h3 class="text-2xl font-semibold text-white">Our Vision</h3>
+                            <p class="text-gray-400">To create a sustainable and intelligent future through technology. Our R&D initiatives, like <strong>Project 'Vidyut'</strong>, explore ambient energy harvesting to power the next generation of smart devices wirelessly.</p>
+                        </div>
+                        <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                            <i data-lucide="shield-check" class="h-10 w-10 text-blue-400 mb-3"></i>
+                            <h3 class="text-2xl font-semibold text-white">Our Commitment to Quantum-Level Security</h3>
+                            <p class="text-gray-400">Security is our foundation. We employ a hybrid security model using **highly-managed blockchain principles** for data integrity and are architected to be **quantum-resistant**. Our systems perform 24/7 proactive threat monitoring, including **dark web credential scanning** and **active malware/phishing defense**, ensuring your data is protected under all applicable **Indian Government IT Acts and guidelines**.</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+      }
+
+      function populateLegalContent() {
+        // FAQs
+        document.getElementById("faq-content").innerHTML = `
+                <div class="faq-item">
+                    <h3 class="text-xl font-semibold text-blue-300">1. What is The ChitraHarsha Vidyut?</h3>
+                    <p class="text-gray-300">The ChitraHarsha Vidyut is a proud 'Made in India' company focused on developing next-generation electronics, including AI-powered smart devices, immersive home theatre systems, and B2B AI/ML modules. We are committed to innovation and national technological advancement.</p>
+                </div>
+                <div class="faq-item">
+                    <h3 class="text-xl font-semibold text-blue-300">2. How does ChitraHarsha Vidyut handle my data?</h3>
+                    <p class="text-gray-300">We take your privacy extremely seriously. We comply with all Indian government regulations, including the **Digital Personal Data Protection (DPDP) Act, 2023**. All sensitive user data, such as your ID proof and bank details, is encrypted using advanced blockchain principles and stored securely on government-compliant cloud infrastructure.</p>
+                </div>
+                <div class="faq-item">
+                    <h3 class="text-xl font-semibold text-blue-300">3. Are your products certified?</h3>
+                    <p class="text-gray-300">Yes, all our electronics products are certified by the **Bureau of Indian Standards (BIS)** and comply with all mandatory **E-Waste Management Rules**. We are dedicated to quality, safety, and environmental responsibility.</p>
+                </div>
+                <div class="faq-item">
+                    <h3 class="text-xl font-semibold text-blue-300">4. What is "Project 'Vidyut'"?</h3>
+                    <p class="text-gray-300">Project 'Vidyut' is our advanced R&D initiative exploring the feasibility of harvesting ambient radio frequency (RF) energy, such as Wi-Fi signals, to power low-energy devices. This is part of our long-term vision for a truly wireless and sustainable future.</p>
+                </div>
+                <div class="faq-item">
+                    <h3 class="text-xl font-semibold text-blue-300">5. How do you protect my account from hacking and phishing?</h3>
+                    <p class="text-gray-300">We implement multi-layered, state-of-the-art security. This includes **quantum-resistant encryption principles** for data at rest and in transit, **blockchain-managed ledgers** for sensitive transactions, and **proactive threat detection**. Our systems actively monitor for malware, phishing, and dark web breaches, fully complying with all **Government of India IT Acts** and data protection guidelines.</p>
+                </div>
+            `;
+
+        // Privacy Policy
+        document.getElementById("privacy-content").innerHTML = `
+                <h3 class="text-2xl font-bold text-blue-300">Privacy Policy</h3>
+                <p>Last Updated: ${new Date().toLocaleDateString()}</p>
+                <p>The ChitraHarsha Vidyut ("us", "we", or "our") operates this web application. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you use our Service and the choices you have associated with that data.</p>
+                
+                <h4 class="text-xl font-semibold text-blue-300">1. Data Collection and Use</h4>
+                <p>We collect several different types of information for various purposes, including your Email, Mobile Number, Address, ID Proof (Aadhaar/PAN), and Bank Account Details, as outlined in our registration process. This data is required for identity verification, service provision, and compliance with Indian law.</p>
+                
+                <h4 class="text-xl font-semibold text-blue-300">2. Legal Basis for Processing (DPDP Act)</h4>
+                <p>Our legal basis for collecting and using the personal information described in this Privacy Policy is our compliance with the **Digital Personal Data Protection (DPDP) Act, 2023**. We process your data based on your explicit consent, provided during registration, and for the fulfillment of our contractual obligations to you.</p>
+                
+                <h4 class="text-xl font-semibold text-blue-300">3. Quantum-Level Security & Data Protection</h4>
+                <p>The security of your data is paramount. We use state-of-the-art security measures, including **quantum-resistant encryption** and **blockchain-based ledgers** for sensitive data, all stored on secure, government-compliant cloud servers. We actively monitor for threats, including **malware, phishing, and dark web exposure**, to proactively protect your account. Our practices fully align with the **DPDP Act, 2023**, and all other applicable **Government of India IT regulations and guidelines**.</p>
+                
+                <h4 class="text-xl font-semibold text-blue-300">4. Data Rights</h4>
+                <p>Under the DPDP Act, you have the right to access, correct, or withdraw your consent for the data you have provided. You can manage your profile data from your user dashboard or contact our Data Protection Officer via our Contact Us page.</p>
+            `;
+
+        // Terms & Conditions
+        document.getElementById("terms-content").innerHTML = `
+                <h3 class="text-2xl font-bold text-blue-300">Terms and Conditions</h3>
+                <p>Please read these terms and conditions carefully before using our service.</p>
+                
+                <h4 class="text-xl font-semibold text-blue-300">1. Agreement to Terms</h4>
+                <p>By registering for and/or using our service, you agree to be bound by these Terms. This includes providing accurate and lawful information, such as your Aadhaar/PAN and bank details, for verification.</p>
+                
+                <h4 class="text-xl font-semibold text-blue-300">2. Accounts</h4>
+                <p>When you create an account with us, you must provide information that is accurate, complete, and current at all times. You are responsible for safeguarding the password and/or passkey that you use to access the Service. You agree not to disclose your password to any third party. You must notify us immediately upon becoming aware of any breach of security or unauthorized use of your account.</p>
+                
+                <h4 class="text-xl font-semibold text-blue-300">3. Intellectual Property</h4>
+                <p>The Service and its original content (excluding content provided by users), features, and functionality are and will remain the exclusive property of The ChitraHarsha Vidyut. Our services are protected by copyright and trademark laws of India. Our branding is proudly **"Made in India"**.</p>
+
+                <h4 class="text-xl font-semibold text-blue-300">4. Compliance with Law</h4>
+                <p>You agree to use the Service only for lawful purposes and in accordance with all applicable Indian laws and regulations, including but not limited to IT Acts, E-Waste Management Rules, and financial regulations.</p>
+            `;
+      }
+    </script>
+
+    <!-- Header -->
+    <header
+      class="bg-gray-900/50 backdrop-blur-md sticky top-0 z-50 border-b border-gray-700"
+    >
+      <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <!-- Logo -->
+          <div class="flex-shrink-0">
+            <a
+              href="#"
+              data-nav="home-section"
+              class="text-2xl font-bold text-white hero-glow"
+            >
+              The ChitraHarsha <span class="text-blue-400">Vidyut</span>
+            </a>
+          </div>
+
+          <!-- Desktop Nav -->
+          <div class="hidden md:flex md:items-center md:space-x-4">
+            <a
+              href="#"
+              data-nav="home-section"
+              class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >Home</a
+            >
+            <a
+              href="#"
+              data-nav="about-section"
+              class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >About Us</a
+            >
+            <a
+              href="#"
+              data-nav="products-section"
+              class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >Products</a
+            >
+            <a
+              href="#"
+              data-nav="ai-services-section"
+              class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >AI Services</a
+            >
+            <a
+              href="#"
+              data-nav="rd-section"
+              class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >R&D</a
+            >
+            <a
+              href="#"
+              data-nav="blog-section"
+              class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >Blog</a
+            >
+            <a
+              href="#"
+              data-nav="contact-section"
+              class="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+              >Contact</a
+            >
+          </div>
+
+          <!-- Auth Buttons (Desktop) -->
+          <div class="hidden md:flex items-center space-x-2">
+            <button
+              id="login-button"
+              class="flex items-center bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-md text-sm font-medium"
+            >
+              <i data-lucide="log-in" class="mr-2 h-4 w-4"></i>Login
+            </button>
+            <button
+              id="register-button"
+              class="flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+            >
+              <i data-lucide="user-plus" class="mr-2 h-4 w-4"></i>Register
+            </button>
+            <button
+              id="dashboard-button"
+              data-nav="dashboard-section"
+              style="display: none"
+              class="flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+            >
+              <i data-lucide="layout-dashboard" class="mr-2 h-4 w-4"></i
+              >Dashboard
+            </button>
+            <button
+              id="logout-button"
+              onclick="handleLogout()"
+              style="display: none"
+              class="flex items-center bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-md text-sm font-medium"
+            >
+              <i data-lucide="log-out" class="mr-2 h-4 w-4"></i>Logout
+            </button>
+          </div>
+
+          <!-- Mobile Menu Button -->
+          <div class="md:hidden flex items-center">
+            <button
+              id="mobile-menu-button"
+              class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white hover:bg-gray-700"
+            >
+              <i data-lucide="menu" class="h-6 w-6"></i>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Mobile Menu -->
+      <div
+        id="mobile-menu"
+        class="md:hidden hidden bg-gray-900 border-t border-gray-700"
+      >
+        <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+          <a
+            href="#"
+            data-nav="home-section"
+            class="text-gray-300 hover:bg-gray-700 hover:text-white block px-3 py-2 rounded-md text-base font-medium"
+            >Home</a
+          >
+          <a
+            href="#"
+            data-nav="about-section"
+            class="text-gray-300 hover:bg-gray-700 hover:text-white block px-3 py-2 rounded-md text-base font-medium"
+            >About Us</a
+          >
+          <a
+            href="#"
+            data-nav="products-section"
+            class="text-gray-300 hover:bg-gray-700 hover:text-white block px-3 py-2 rounded-md text-base font-medium"
+            >Products</a
+          >
+          <a
+            href="#"
+            data-nav="ai-services-section"
+            class="text-gray-300 hover:bg-gray-700 hover:text-white block px-3 py-2 rounded-md text-base font-medium"
+            >AI Services</a
+          >
+          <a
+            href="#"
+            data-nav="rd-section"
+            class="text-gray-300 hover:bg-gray-700 hover:text-white block px-3 py-2 rounded-md text-base font-medium"
+            >R&D</a
+          >
+          <a
+            href="#"
+            data-nav="blog-section"
+            class="text-gray-300 hover:bg-gray-700 hover:text-white block px-3 py-2 rounded-md text-base font-medium"
+            >Blog</a
+          >
+          <a
+            href="#"
+            data-nav="contact-section"
+            class="text-gray-300 hover:bg-gray-700 hover:text-white block px-3 py-2 rounded-md text-base font-medium"
+            >Contact</a
+          >
+        </div>
+        <div class="pt-4 pb-3 border-t border-gray-700">
+          <div class="flex items-center px-5 space-x-2">
+            <button
+              id="login-button-mobile"
+              onclick="showModal('auth-modal'); showAuthTab('login');"
+              class="flex-1 flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-md text-sm font-medium"
+            >
+              <i data-lucide="log-in" class="mr-2 h-4 w-4"></i>Login
+            </button>
+            <button
+              id="register-button-mobile"
+              onclick="showModal('auth-modal'); showAuthTab('register');"
+              class="flex-1 flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+            >
+              <i data-lucide="user-plus" class="mr-2 h-4 w-4"></i>Register
+            </button>
+            <button
+              id="dashboard-button-mobile"
+              data-nav="dashboard-section"
+              style="display: none"
+              class="flex-1 flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+            >
+              <i data-lucide="layout-dashboard" class="mr-2 h-4 w-4"></i
+              >Dashboard
+            </button>
+          </div>
+          <button
+            id="logout-button-mobile"
+            onclick="handleLogout()"
+            style="display: none"
+            class="mt-2 w-full flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-md text-sm font-medium"
+          >
+            <i data-lucide="log-out" class="mr-2 h-4 w-4"></i>Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+      <!-- Home Section -->
+      <section id="home-section" class="main-section active">
+        <!-- Hero -->
+        <div id="hero-bg" class="energy-bg py-24 sm:py-32 md:py-40 relative">
+          <div
+            class="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10"
+          >
+            <span
+              class="inline-block bg-blue-900/50 text-blue-200 rounded-full px-4 py-1 text-sm font-medium mb-4 border border-blue-700"
+            >
+              Proudly Made in India
+              <i data-lucide="sparkles" class="inline h-4 w-4 -mt-1"></i>
+            </span>
+            <h1
+              class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white hero-glow mb-6 leading-tight"
+            >
+              Pioneering India's
+              <span class="block text-blue-400"
+                >AI-Driven Electronics Future</span
+              >
+            </h1>
+            <p class="max-w-3xl mx-auto text-lg sm:text-xl text-gray-300 mb-8">
+              From AI-driven home theatres to secure, quantum-resistant cloud
+              modules and advanced NLP, we are building India's technology of
+              tomorrow, today.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+              <button
+                data-nav="products-section"
+                class="flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-md text-lg font-medium shadow-lg shadow-blue-500/30 transition duration-300 transform hover:scale-105"
+              >
+                Explore Products
+                <i data-lucide="arrow-right" class="ml-2 h-5 w-5"></i>
+              </button>
+              <button
+                data-nav="ai-services-section"
+                class="flex items-center justify-center bg-gray-800 hover:bg-gray-700 text-gray-300 px-8 py-3 rounded-md text-lg font-medium shadow-lg shadow-gray-900/50 transition duration-300 transform hover:scale-105"
+              >
+                Our AI Services <i data-lucide="cpu" class="ml-2 h-5 w-5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Features Grid -->
+        <div class="py-16 sm:py-24 bg-gray-900/50">
+          <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+              <!-- Feature 1 -->
+              <div
+                class="bg-gray-800 p-6 rounded-lg border border-gray-700 text-center transition duration-300 hover:border-blue-500 hover:shadow-2xl hover:shadow-blue-900/50"
+              >
+                <i
+                  data-lucide="tv"
+                  class="h-12 w-12 text-blue-400 mx-auto mb-4"
+                ></i>
+                <h3 class="text-xl font-semibold text-white mb-2">
+                  Immersive Theatres
+                </h3>
+                <p class="text-gray-400">
+                  High-fidelity audio and 8K visual systems for the ultimate
+                  cinematic experience at home.
+                </p>
+              </div>
+              <!-- Feature 2 -->
+              <div
+                class="bg-gray-800 p-6 rounded-lg border border-gray-700 text-center transition duration-300 hover:border-blue-500 hover:shadow-2xl hover:shadow-blue-900/50"
+              >
+                <i
+                  data-lucide="brain-circuit"
+                  class="h-12 w-12 text-blue-400 mx-auto mb-4"
+                ></i>
+                <h3 class="text-xl font-semibold text-white mb-2">
+                  Advanced AI/ML
+                </h3>
+                <p class="text-gray-400">
+                  Proprietary AI models for smart homes, data analysis, and
+                  commercial applications.
+                </p>
+              </div>
+              <!-- Feature 3 -->
+              <div
+                class="bg-gray-800 p-6 rounded-lg border border-gray-700 text-center transition duration-300 hover:border-blue-500 hover:shadow-2xl hover:shadow-blue-900/50"
+              >
+                <i
+                  data-lucide="wifi"
+                  class="h-12 w-12 text-blue-400 mx-auto mb-4"
+                ></i>
+                <h3 class="text-xl font-semibold text-white mb-2">
+                  Wireless R&D
+                </h3>
+                <p class="text-gray-400">
+                  Researching ambient energy harvesting to create a future with
+                  less reliance on batteries.
+                </p>
+              </div>
+              <!-- Feature 4 -->
+              <div
+                class="bg-gray-800 p-6 rounded-lg border border-gray-700 text-center transition duration-300 hover:border-blue-500 hover:shadow-2xl hover:shadow-blue-900/50"
+              >
+                <i
+                  data-lucide="shield-check"
+                  class="h-12 w-12 text-blue-400 mx-auto mb-4"
+                ></i>
+                <h3 class="text-xl font-semibold text-white mb-2">
+                  Quantum-Level Security
+                </h3>
+                <p class="text-gray-400">
+                  Built with quantum-resistant encryption, blockchain, and full
+                  compliance with India's DPDP Act.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- About Us Section -->
+      <section id="about-section" class="main-section py-16 sm:py-24">
+        <div
+          id="about-content"
+          class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-5xl content-injection-area"
+        >
+          <!-- Content injected by JS -->
+        </div>
+      </section>
+
+      <!-- Products Section -->
+      <section
+        id="products-section"
+        class="main-section py-16 sm:py-24 bg-gray-900/50"
+      >
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 class="text-4xl font-extrabold text-white text-center mb-4">
+            Our Products & Services
+          </h2>
+          <p class="text-lg text-gray-400 text-center max-w-2xl mx-auto mb-12">
+            Discover our range of hardware and software solutions, designed in
+            India for the world.
+          </p>
+
+          <!-- Product Category 1 -->
+          <h3
+            class="text-3xl font-bold text-blue-300 mb-6 border-b border-gray-700 pb-2"
+          >
+            Immersive Home Theatres
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
+            <!-- Product Card -->
+            <div
+              class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700"
+            >
+              <img
+                src="https://placehold.co/600x400/0f172a/4299e1?text=Aura+8K+Projector"
+                alt="Aura 8K Projector"
+                class="w-full h-48 object-cover"
+              />
+              <div class="p-6">
+                <h4 class="text-xl font-semibold text-white mb-2">
+                  Aura 8K Projector
+                </h4>
+                <p class="text-gray-400 mb-4">
+                  Laser-based 8K projection with built-in AI upscaling and smart
+                  home integration.
+                </p>
+                <button
+                  class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+                >
+                  Learn More
+                </button>
+              </div>
+            </div>
+            <!-- Product Card -->
+            <div
+              class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700"
+            >
+              <img
+                src="https://placehold.co/600x400/0f172a/4299e1?text=Dhvani+Atmos+Soundbar"
+                alt="Dhvani Atmos Soundbar"
+                class="w-full h-48 object-cover"
+              />
+              <div class="p-6">
+                <h4 class="text-xl font-semibold text-white mb-2">
+                  "Dhvani" Atmos Soundbar
+                </h4>
+                <p class="text-gray-400 mb-4">
+                  7.1.4 channel surround sound with adaptive room acoustics
+                  powered by our AI.
+                </p>
+                <button
+                  class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+                >
+                  Learn More
+                </button>
+              </div>
+            </div>
+            <!-- Product Card -->
+            <div
+              class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700"
+            >
+              <img
+                src="https://placehold.co/600x400/0f172a/4299e1?text=Smart+Ambient+Lighting"
+                alt="Smart Ambient Lighting"
+                class="w-full h-48 object-cover"
+              />
+              <div class="p-6">
+                <h4 class="text-xl font-semibold text-white mb-2">
+                  Smart Ambient Lighting
+                </h4>
+                <p class="text-gray-400 mb-4">
+                  Syncs with your screen and sound to create a truly immersive
+                  environment.
+                </p>
+                <button
+                  class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+                >
+                  Learn More
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Product Category 2 -->
+          <h3
+            class="text-3xl font-bold text-blue-300 mb-6 border-b border-gray-700 pb-2"
+          >
+            B2B AI/ML Modules
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+              <h4 class="text-xl font-semibold text-white mb-2">
+                Commercial NLP Engine
+              </h4>
+              <p class="text-gray-400 mb-4">
+                Integrate our advanced Natural Language Processing models into
+                your applications. Supports 12+ Indian languages.
+              </p>
+              <button
+                class="bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2 rounded-md text-sm font-medium"
+              >
+                View API Docs
+              </button>
+            </div>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+              <h4 class="text-xl font-semibold text-white mb-2">
+                Logistics & Supply Chain AI
+              </h4>
+              <p class="text-gray-400 mb-4">
+                Optimize your operations with our predictive AI models, secured
+                with blockchain traceability.
+              </p>
+              <button
+                class="bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2 rounded-md text-sm font-medium"
+              >
+                Request Demo
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI Services Section -->
+      <section id="ai-services-section" class="main-section py-16 sm:py-24">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex flex-col lg:flex-row gap-12 items-center">
+            <!-- AI Info -->
+            <div class="lg:w-1/2">
+              <h2 class="text-4xl font-extrabold text-white mb-4">
+                Meet 'Vidyut'
+              </h2>
+              <p class="text-lg text-blue-300 mb-6">
+                Our In-House AI & NLP Platform
+              </p>
+              <p class="text-gray-300 mb-4">
+                'Vidyut' is the brain behind our smart products and services.
+                It's an advanced LLM and NLP model trained on diverse datasets,
+                with a special focus on understanding the nuances of Indian
+                languages and contexts.
+              </p>
+              <p class="text-gray-300 mb-8">
+                We offer 'Vidyut' as a B2B service, allowing you to integrate
+                its power into your own applications. Now, you can try a live
+                demo and ask our AI assistant anything about The ChitraHarsha
+                Vidyut.
+              </p>
+            </div>
+            <!-- AI Chat -->
+            <div
+              class="lg:w-1/2 w-full bg-gray-800 rounded-lg border border-gray-700 shadow-2xl shadow-blue-900/50 max-w-2xl mx-auto"
+            >
+              <div class="p-4 border-b border-gray-700">
+                <h3 class="text-lg font-semibold text-white">
+                  Live AI Assistant
+                </h3>
+              </div>
+              <div id="ai-chat-box" class="p-4 h-80 overflow-y-auto">
+                <!-- AI Welcome Message -->
+                <div class="text-left mb-2">
+                  <span
+                    class="bg-gray-700 text-gray-300 rounded-lg px-4 py-2 inline-block"
+                  >
+                    Hello! I'm 'Vidyut', the AI assistant for The ChitraHarsha
+                    Vidyut. How can I help you today?
+                  </span>
+                </div>
+              </div>
+              <div class="p-4 border-t border-gray-700 flex gap-2">
+                <input
+                  type="text"
+                  id="ai-chat-input"
+                  class="flex-1 bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Ask about our products..."
+                />
+                <button
+                  id="ai-chat-send"
+                  onclick="handleAIChat()"
+                  class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"
+                >
+                  <i data-lucide="send" class="h-5 w-5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- R&D Section -->
+      <section
+        id="rd-section"
+        class="main-section py-16 sm:py-24 bg-gray-900/50"
+      >
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 class="text-4xl font-extrabold text-white text-center mb-4">
+            Innovating for Tomorrow
+          </h2>
+          <p class="text-lg text-gray-400 text-center max-w-2xl mx-auto mb-12">
+            Our research & development is focused on solving the next generation
+            of challenges.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            <!-- R&D Project 1 -->
+            <div class="bg-gray-800 p-8 rounded-lg border border-gray-700">
+              <i
+                data-lucide="flask-conical"
+                class="h-10 w-10 text-blue-400 mb-4"
+              ></i>
+              <h3 class="text-2xl font-semibold text-white mb-3">
+                Project 'Vidyut'
+              </h3>
+              <p class="text-gray-400 mb-4">
+                This is our moonshot project, named from the Sanskrit word for
+                electricity. Our team is researching advanced RF energy
+                harvesting to capture ambient signals (like Wi-Fi) and convert
+                them into usable power for low-energy smart devices.
+              </p>
+              <span class="text-blue-400 font-medium"
+                >Status: Theoretical Research</span
+              >
+            </div>
+            <!-- R&D Project 2 -->
+            <div class="bg-gray-800 p-8 rounded-lg border border-gray-700">
+              <i data-lucide="binary" class="h-10 w-10 text-blue-400 mb-4"></i>
+              <h3 class="text-2xl font-semibold text-white mb-3">
+                Quantum-Accelerated Design
+              </h3>
+              <p class="text-gray-400 mb-4">
+                We are exploring quantum-inspired algorithms (simulated on
+                supercomputers) to accelerate the design of new materials and
+                complex AI models, dramatically reducing development time for
+                our next-gen electronics.
+              </p>
+              <span class="text-blue-400 font-medium"
+                >Status: Active Simulation</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Blog Section -->
+      <section id="blog-section" class="main-section py-16 sm:py-24">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 class="text-4xl font-extrabold text-white text-center mb-4">
+            From Our Blog
+          </h2>
+          <p class="text-lg text-gray-400 text-center max-w-2xl mx-auto mb-12">
+            The latest insights on technology, AI, and 'Made in India'
+            innovation.
+          </p>
+          <!--  -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <!-- Blog Post -->
+            <div
+              class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700"
+            >
+              <img
+                src="https://placehold.co/600x400/0f172a/4299e1?text=The+Future+of+Smart+Homes"
+                alt="Blog Post 1"
+                class="w-full h-48 object-cover"
+              />
+              <div class="p-6">
+                <span class="text-sm text-blue-400 font-medium">AI & IoT</span>
+                <h4 class="text-xl font-semibold text-white mb-2 mt-1">
+                  The Future of Smart Homes: More than Just Voice Commands
+                </h4>
+                <p class="text-gray-400 mb-4 text-sm">
+                  How predictive AI is changing our living spaces, from managing
+                  energy to ensuring security...
+                </p>
+                <button class="text-blue-300 hover:text-white font-medium">
+                  Read More &rarr;
+                </button>
+              </div>
+            </div>
+            <!-- Blog Post -->
+            <div
+              class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700"
+            >
+              <img
+                src="https://placehold.co/600x400/0f172a/4299e1?text=India's+DPDP+Act"
+                alt="Blog Post 2"
+                class="w-full h-48 object-cover"
+              />
+              <div class="p-6">
+                <span class="text-sm text-blue-400 font-medium"
+                  >Regulation</span
+                >
+                <h4 class="text-xl font-semibold text-white mb-2 mt-1">
+                  Why India's DPDP Act is a Game-Changer for Tech
+                </h4>
+                <p class="text-gray-400 mb-4 text-sm">
+                  A look at the new data privacy law and how The ChitraHarsha
+                  Vidyut is building a 'Secure by Design' framework...
+                </p>
+                <button class="text-blue-300 hover:text-white font-medium">
+                  Read More &rarr;
+                </button>
+              </div>
+            </div>
+            <!-- Blog Post -->
+            <div
+              class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700"
+            >
+              <img
+                src="https://placehold.co/600x400/0f172a/4299e1?text=Building+in+India"
+                alt="Blog Post 3"
+                class="w-full h-48 object-cover"
+              />
+              <div class="p-6">
+                <span class="text-sm text-blue-400 font-medium"
+                  >Made in India</span
+                >
+                <h4 class="text-xl font-semibold text-white mb-2 mt-1">
+                  The 'Made in India' Challenge: Building a Global Supply Chain
+                </h4>
+                <p class="text-gray-400 mb-4 text-sm">
+                  Our journey in sourcing components and building a world-class
+                  manufacturing ecosystem right here in India...
+                </p>
+                <button class="text-blue-300 hover:text-white font-medium">
+                  Read More &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Contact Section -->
+      <section
+        id="contact-section"
+        class="main-section py-16 sm:py-24 bg-gray-900/50"
+      >
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
+          <h2 class="text-4xl font-extrabold text-white text-center mb-4">
+            Get in Touch
+          </h2>
+          <p class="text-lg text-gray-400 text-center max-w-2xl mx-auto mb-12">
+            Have a question about our products, services, or B2B solutions?
+            Reach out to us.
+          </p>
+          <form
+            class="bg-gray-800 p-8 rounded-lg border border-gray-700 space-y-6"
+          >
+            <div>
+              <label
+                for="contact-name"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Full Name</label
+              >
+              <input
+                type="text"
+                id="contact-name"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Your Name"
+              />
+            </div>
+            <div>
+              <label
+                for="contact-email"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Email</label
+              >
+              <input
+                type="email"
+                id="contact-email"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="you@example.com"
+              />
+            </div>
+            <div>
+              <label
+                for="contact-message"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Message</label
+              >
+              <textarea
+                id="contact-message"
+                rows="5"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Your message..."
+              ></textarea>
+            </div>
+            <div class="text-center">
+              <button
+                type="submit"
+                class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-md text-lg font-medium shadow-lg shadow-blue-500/30 transition duration-300"
+              >
+                Send Message
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Legal Section (FAQs, Privacy, Terms) -->
+      <section id="legal-section" class="main-section py-16 sm:py-24">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
+          <h2 class="text-4xl font-extrabold text-white text-center mb-12">
+            Legal & Support
+          </h2>
+
+          <div class="bg-gray-800 p-8 rounded-lg border border-gray-700">
+            <div id="faq-content" class="mb-12 content-injection-area">
+              <!-- Content injected by JS -->
+            </div>
+            <div id="privacy-content" class="mb-12 content-injection-area">
+              <!-- Content injected by JS -->
+            </div>
+            <div id="terms-content" class="content-injection-area">
+              <!-- Content injected by JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dashboard Section (Secure) -->
+      <section id="dashboard-section" class="main-section py-16 sm:py-24">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+          <h2
+            id="dashboard-welcome"
+            class="text-4xl font-extrabold text-white mb-10"
+          >
+            Welcome!
+          </h2>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Profile & Virtual ID -->
+            <div
+              class="lg:col-span-1 bg-gray-800 p-6 rounded-lg border border-gray-700"
+            >
+              <h3 class="text-2xl font-semibold text-white mb-6">
+                Your Virtual ID
+              </h3>
+              <div
+                id="virtual-id-qr"
+                class="flex justify-center items-center bg-white p-4 rounded-lg mb-6"
+              >
+                <!-- QR Code injected by JS -->
+              </div>
+              <div class="space-y-3">
+                <h4 class="text-xl font-semibold text-blue-300">
+                  Profile Details
+                </h4>
+                <p class="text-gray-300">
+                  <strong>Email:</strong> <span id="profile-email">...</span>
+                </p>
+                <p class="text-gray-300">
+                  <strong>Mobile:</strong> <span id="profile-mobile">...</span>
+                </p>
+                <p class="text-gray-300">
+                  <strong>ID Proof:</strong> <span id="profile-id">...</span>
+                </p>
+                <p class="text-gray-300">
+                  <strong>Bank Acct:</strong> <span id="profile-bank">...</span>
+                </p>
+                <p class="text-gray-300">
+                  <strong>User Type:</strong>
+                  <span id="profile-user-type" class="font-medium text-blue-300"
+                    >...</span
+                  >
+                </p>
+                <p
+                  class="text-gray-300"
+                  id="profile-department-wrapper"
+                  style="display: none"
+                >
+                  <strong>Department:</strong>
+                  <span
+                    id="profile-department"
+                    class="font-medium text-blue-300"
+                    >...</span
+                  >
+                </p>
+              </div>
+            </div>
+
+            <!-- Dashboard Content -->
+            <div class="lg:col-span-2 space-y-8">
+              <!-- Quick Actions -->
+              <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                <h3 class="text-2xl font-semibold text-white mb-4">
+                  Quick Actions
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <button
+                    data-nav="market-section"
+                    class="flex items-center bg-gray-700 hover:bg-gray-600 text-gray-200 p-4 rounded-lg text-left"
+                  >
+                    <i
+                      data-lucide="line-chart"
+                      class="h-6 w-6 mr-3 text-blue-400"
+                    ></i>
+                    <span class="font-medium">Market Data & Tools</span>
+                  </button>
+                  <button
+                    class="flex items-center bg-gray-700 hover:bg-gray-600 text-gray-200 p-4 rounded-lg text-left"
+                  >
+                    <i
+                      data-lucide="settings"
+                      class="h-6 w-6 mr-3 text-blue-400"
+                    ></i>
+                    <span class="font-medium">Edit Profile</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Security Center -->
+              <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                <h3 class="text-2xl font-semibold text-white mb-6">
+                  Security Center
+                </h3>
+                <div class="space-y-5">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                      <i
+                        data-lucide="shield-check"
+                        class="h-6 w-6 text-green-500 mr-3"
+                      ></i>
+                      <span class="text-gray-300">Account Password</span>
+                    </div>
+                    <span class="text-sm font-medium text-green-500"
+                      >Secure</span
+                    >
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                      <i
+                        data-lucide="scan-eye"
+                        class="h-6 w-6 text-green-500 mr-3"
+                      ></i>
+                      <span class="text-gray-300">Malware & Phishing Scan</span>
+                    </div>
+                    <span class="text-sm font-medium text-green-500"
+                      >No Threats Detected</span
+                    >
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                      <i
+                        data-lucide="shield-alert"
+                        class="h-6 w-6 text-green-500 mr-3"
+                      ></i>
+                      <span class="text-gray-300">Dark Web Monitoring</span>
+                    </div>
+                    <span class="text-sm font-medium text-green-500"
+                      >No Breaches Found</span
+                    >
+                  </div>
+                </div>
+                <p id="security-timestamp" class="text-xs text-gray-500 mt-6">
+                  *System scans are simulated.
+                </p>
+              </div>
+
+              <!-- My Products -->
+              <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                <h3 class="text-2xl font-semibold text-white mb-4">
+                  My Registered Products
+                </h3>
+                <p class="text-gray-400">
+                  You have no products registered.
+                  <a
+                    href="#"
+                    data-nav="products-section"
+                    class="text-blue-400 hover:underline"
+                    >Browse products</a
+                  >.
+                </p>
+                <!-- List of products would go here -->
+              </div>
+
+              <!-- Employee Portal -->
+              <div
+                id="employee-portal-section"
+                class="bg-gray-800 p-6 rounded-lg border border-blue-700"
+                style="display: none"
+              >
+                <h3 class="text-2xl font-semibold text-blue-300 mb-4">
+                  Employee/Applicant Portal
+                </h3>
+                <div class="grid grid-cols-2 gap-4">
+                  <button
+                    class="bg-gray-700 hover:bg-gray-600 text-gray-200 p-4 rounded-lg text-left"
+                  >
+                    <i data-lucide="wallet" class="h-6 w-6 mb-2"></i>
+                    <span class="font-medium"
+                      >View Salary (ChitraHarsha Pay)</span
+                    >
+                  </button>
+                  <button
+                    class="bg-gray-700 hover:bg-gray-600 text-gray-200 p-4 rounded-lg text-left"
+                  >
+                    <i data-lucide="briefcase" class="h-6 w-6 mb-2"></i>
+                    <span class="font-medium">Internal Job Postings</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Admin Portal -->
+              <div
+                id="admin-portal-section"
+                class="bg-gray-800 p-6 rounded-lg border border-red-700"
+                style="display: none"
+              >
+                <h3 class="text-2xl font-semibold text-red-300 mb-4">
+                  Admin Portal
+                </h3>
+                <div class="grid grid-cols-2 gap-4">
+                  <button
+                    class="bg-gray-700 hover:bg-gray-600 text-gray-200 p-4 rounded-lg text-left"
+                  >
+                    <i data-lucide="users" class="h-6 w-6 mb-2"></i>
+                    <span class="font-medium">Manage Users</span>
+                  </button>
+                  <button
+                    class="bg-gray-700 hover:bg-gray-600 text-gray-200 p-4 rounded-lg text-left"
+                  >
+                    <i data-lucide="clipboard-pen" class="h-6 w-6 mb-2"></i>
+                    <span class="font-medium">Manage Placements</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Market Section (Secure) -->
+      <section id="market-section" class="main-section py-16 sm:py-24">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 class="text-4xl font-extrabold text-white mb-10">
+            Market Data & Tools
+          </h2>
+          <button
+            data-nav="dashboard-section"
+            class="flex items-center text-blue-400 hover:text-blue-300 mb-8"
+          >
+            <i data-lucide="arrow-left" class="h-4 w-4 mr-2"></i> Back to
+            Dashboard
+          </button>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Live Currency Converter -->
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+              <h3 class="text-2xl font-semibold text-white mb-6">
+                Live Currency Converter
+              </h3>
+              <div class="space-y-4">
+                <!-- From -->
+                <div>
+                  <label
+                    for="currency-from"
+                    class="block text-sm font-medium text-gray-300 mb-1"
+                    >From</label
+                  >
+                  <div class="flex gap-2">
+                    <select
+                      id="currency-from"
+                      class="w-1/3 bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="USD" selected>USD</option>
+                      <option value="INR">INR</option>
+                      <option value="EUR">EUR</option>
+                    </select>
+                    <input
+                      type="number"
+                      id="currency-from-amount"
+                      value="1"
+                      class="w-2/3 bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="0.00"
+                    />
+                  </div>
+                </div>
+                <!-- To -->
+                <div>
+                  <label
+                    for="currency-to"
+                    class="block text-sm font-medium text-gray-300 mb-1"
+                    >To</label
+                  >
+                  <div class="flex gap-2">
+                    <select
+                      id="currency-to"
+                      class="w-1/3 bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="USD">USD</option>
+                      <option value="INR" selected>INR</option>
+                      <option value="EUR">EUR</option>
+                    </select>
+                    <input
+                      type="number"
+                      id="currency-to-amount"
+                      class="w-2/3 bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2"
+                      placeholder="0.00"
+                      readonly
+                    />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 mt-4">
+                *Rates are simulated for demonstration purposes.
+              </p>
+            </div>
+
+            <!-- Live Crypto Tracker -->
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+              <h3 class="text-2xl font-semibold text-white mb-6">
+                Live Crypto Tracker (Simulated)
+              </h3>
+              <div class="space-y-4">
+                <!-- Crypto Item -->
+                <div
+                  class="flex items-center justify-between p-4 bg-gray-900 rounded-lg"
+                >
+                  <div>
+                    <span class="text-lg font-medium text-white">Bitcoin</span>
+                    <span class="text-sm text-gray-400 ml-2">BTC</span>
+                  </div>
+                  <div>
+                    <span id="crypto-BTC" class="text-lg font-medium text-white"
+                      >$65,000.00</span
+                    >
+                    <span id="crypto-BTC-change" class="text-xs price-up"
+                      >+0.00</span
+                    >
+                  </div>
+                </div>
+                <!-- Crypto Item -->
+                <div
+                  class="flex items-center justify-between p-4 bg-gray-900 rounded-lg"
+                >
+                  <div>
+                    <span class="text-lg font-medium text-white">Ethereum</span>
+                    <span class="text-sm text-gray-400 ml-2">ETH</span>
+                  </div>
+                  <div>
+                    <span id="crypto-ETH" class="text-lg font-medium text-white"
+                      >$3,500.00</span
+                    >
+                    <span id="crypto-ETH-change" class="text-xs price-down"
+                      >-0.00</span
+                    >
+                  </div>
+                </div>
+                <!-- Crypto Item -->
+                <div
+                  class="flex items-center justify-between p-4 bg-gray-900 rounded-lg border border-blue-500 shadow-lg shadow-blue-900/50"
+                >
+                  <div>
+                    <span class="text-lg font-medium text-blue-300"
+                      >ChitraHarsha Coin</span
+                    >
+                    <span class="text-sm text-gray-400 ml-2">CHC</span>
+                  </div>
+                  <div>
+                    <span
+                      id="crypto-CHC"
+                      class="text-lg font-medium text-blue-300"
+                      >$1.00</span
+                    >
+                    <span id="crypto-CHC-change" class="text-xs price-up"
+                      >+0.00</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 border-t border-gray-700">
+      <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+          <!-- About -->
+          <div>
+            <h3 class="text-xl font-bold text-white hero-glow mb-2">
+              The ChitraHarsha <span class="text-blue-400">Vidyut</span>
+            </h3>
+            <p class="text-gray-400 text-sm mb-4">
+              Pioneering AI-Driven Electronics. <br />Proudly Made in India.
+            </p>
+            <div class="flex space-x-4">
+              <!-- Social links would go here -->
+            </div>
+          </div>
+          <!-- Quick Links -->
+          <div>
+            <h4 class="text-lg font-semibold text-gray-200 mb-3">
+              Quick Links
+            </h4>
+            <ul class="space-y-2">
+              <li>
+                <a
+                  href="#"
+                  data-nav="about-section"
+                  class="text-gray-400 hover:text-white text-sm"
+                  >About Us</a
+                >
+              </li>
+              <li>
+                <a
+                  href="#"
+                  data-nav="products-section"
+                  class="text-gray-400 hover:text-white text-sm"
+                  >Products</a
+                >
+              </li>
+              <li>
+                <a
+                  href="#"
+                  data-nav="ai-services-section"
+                  class="text-gray-400 hover:text-white text-sm"
+                  >AI Services</a
+                >
+              </li>
+              <li>
+                <a
+                  href="#"
+                  data-nav="blog-section"
+                  class="text-gray-400 hover:text-white text-sm"
+                  >Blog</a
+                >
+              </li>
+            </ul>
+          </div>
+          <!-- Legal & Support -->
+          <div>
+            <h4 class="text-lg font-semibold text-gray-200 mb-3">
+              Legal & Support
+            </h4>
+            <ul class="space-y-2">
+              <li>
+                <a
+                  href="#"
+                  data-nav="legal-section"
+                  class="text-gray-400 hover:text-white text-sm"
+                  >FAQs</a
+                >
+              </li>
+              <li>
+                <a
+                  href="#"
+                  data-nav="legal-section"
+                  class="text-gray-400 hover:text-white text-sm"
+                  >Privacy Policy</a
+                >
+              </li>
+              <li>
+                <a
+                  href="#"
+                  data-nav="legal-section"
+                  class="text-gray-400 hover:text-white text-sm"
+                  >Terms & Conditions</a
+                >
+              </li>
+            </ul>
+          </div>
+          <!-- Compliance -->
+          <div>
+            <h4 class="text-lg font-semibold text-gray-200 mb-3">
+              Our Commitment
+            </h4>
+            <p class="text-gray-400 text-sm mb-2">Compliant with:</p>
+            <ul class="space-y-1 text-sm text-gray-400">
+              <li>
+                <i
+                  data-lucide="shield-check"
+                  class="inline h-4 w-4 -mt-1 mr-1"
+                ></i>
+                Digital Personal Data Protection (DPDP) Act
+              </li>
+              <li>
+                <i
+                  data-lucide="badge-check"
+                  class="inline h-4 w-4 -mt-1 mr-1"
+                ></i>
+                Bureau of Indian Standards (BIS)
+              </li>
+              <li>
+                <i data-lucide="recycle" class="inline h-4 w-4 -mt-1 mr-1"></i>
+                E-Waste Management Rules
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="mt-8 border-t border-gray-700 pt-8 text-center">
+          <p class="text-sm text-gray-500">
+            &copy; ${new Date().getFullYear()} The ChitraHarsha Vidyut. All
+            rights reserved. Designed in India.
+          </p>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Auth Modal -->
+    <div
+      id="auth-modal"
+      class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden"
+    >
+      <div
+        class="bg-gray-800 border border-gray-700 w-full max-w-2xl rounded-lg shadow-2xl relative max-h-[90vh] overflow-y-auto"
+      >
+        <!-- Close Button -->
+        <button
+          onclick="hideModal('auth-modal')"
+          class="absolute top-4 right-4 text-gray-400 hover:text-white"
+        >
+          <i data-lucide="x" class="h-6 w-6"></i>
+        </button>
+
+        <!-- Tabs -->
+        <div class="flex border-b border-gray-700">
+          <button
+            id="login-tab-button"
+            onclick="showAuthTab('login')"
+            class="flex-1 py-4 px-6 text-center font-medium bg-gray-700 text-white"
+          >
+            Login
+          </button>
+          <button
+            id="register-tab-button"
+            onclick="showAuthTab('register')"
+            class="flex-1 py-4 px-6 text-center font-medium bg-gray-800 text-gray-400"
+          >
+            Register
+          </button>
+        </div>
+
+        <!-- Login Tab -->
+        <div id="login-tab" class="p-6 sm:p-8 space-y-6">
+          <h3 class="text-2xl font-semibold text-white text-center">
+            Login to Your Account
+          </h3>
+          <div>
+            <label
+              for="login-email"
+              class="block text-sm font-medium text-gray-300 mb-1"
+              >Email</label
+            >
+            <input
+              type="email"
+              id="login-email"
+              class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="you@example.com"
+            />
+          </div>
+          <div>
+            <label
+              for="login-password"
+              class="block text-sm font-medium text-gray-300 mb-1"
+              >Password</label
+            >
+            <input
+              type="password"
+              id="login-password"
+              class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="********"
+            />
+          </div>
+          <div class="flex items-center justify-between">
+            <button class="text-sm text-blue-400 hover:underline">
+              Forgot Password?
+            </button>
+            <button
+              class="text-sm text-blue-400 hover:underline flex items-center"
+            >
+              <i data-lucide="key" class="h-4 w-4 mr-1"></i> Use Passkey
+            </button>
+          </div>
+          <button
+            id="login-submit-button"
+            onclick="handleLogin()"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-md text-lg font-medium shadow-lg shadow-blue-500/30 transition duration-300"
+          >
+            Login
+          </button>
+        </div>
+
+        <!-- Register Tab -->
+        <div
+          id="register-tab"
+          class="p-6 sm:p-8 space-y-4"
+          style="display: none"
+        >
+          <h3 class="text-2xl font-semibold text-white text-center">
+            Create New Account
+          </h3>
+          <p class="text-sm text-gray-400 text-center">
+            As per Indian Govt. regulations, we require KYC for all users.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- User Type -->
+            <div class="md:col-span-2">
+              <label class="block text-sm font-medium text-gray-300 mb-2"
+                >Account Type</label
+              >
+              <div class="flex flex-wrap gap-x-6 gap-y-2">
+                <label class="flex items-center">
+                  <input
+                    type="radio"
+                    name="userType"
+                    value="customer"
+                    class="text-blue-600 bg-gray-900 border-gray-600 focus:ring-blue-500"
+                    checked
+                  />
+                  <span class="ml-2 text-sm text-gray-300"
+                    >Personal Account</span
+                  >
+                </label>
+                <label class="flex items-center">
+                  <input
+                    type="radio"
+                    name="userType"
+                    value="corporate"
+                    class="text-blue-600 bg-gray-900 border-gray-600 focus:ring-blue-500"
+                  />
+                  <span class="ml-2 text-sm text-gray-300">Corporate/B2B</span>
+                </label>
+                <label class="flex items-center">
+                  <input
+                    type="radio"
+                    name="userType"
+                    value="applicant"
+                    class="text-blue-600 bg-gray-900 border-gray-600 focus:ring-blue-500"
+                  />
+                  <span class="ml-2 text-sm text-gray-300">Job Applicant</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Department (for Job Applicant) -->
+            <div
+              id="reg-department-group"
+              class="md:col-span-2"
+              style="display: none"
+            >
+              <label
+                for="reg-department"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Applying For Department*</label
+              >
+              <select
+                id="reg-department"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Select a department...</option>
+                <option value="Engineering & R&D">Engineering & R&D</option>
+                <option value="Data Science & AI">Data Science & AI</option>
+                <option value="Finance & HR">Finance & HR</option>
+                <option value="Design (UI/UX & Industrial)">
+                  Design (UI/UX & Industrial)
+                </option>
+                <option value="Operations & Logistics">
+                  Operations & Logistics
+                </option>
+                <option value="Sales & Marketing">Sales & Marketing</option>
+              </select>
+            </div>
+
+            <!-- Login Credentials -->
+            <div>
+              <label
+                for="reg-email"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Email*</label
+              >
+              <input
+                type="email"
+                id="reg-email"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-mobile"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Mobile Number*</label
+              >
+              <input
+                type="tel"
+                id="reg-mobile"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-password"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Password* (min. 8 chars)</label
+              >
+              <input
+                type="password"
+                id="reg-password"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-password-confirm"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Confirm Password*</label
+              >
+              <input
+                type="password"
+                id="reg-password-confirm"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <!-- Address -->
+            <div class="md:col-span-2">
+              <label
+                for="reg-address"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Address / Street*</label
+              >
+              <input
+                type="text"
+                id="reg-address"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-city"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >City*</label
+              >
+              <input
+                type="text"
+                id="reg-city"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-state"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >State*</label
+              >
+              <input
+                type="text"
+                id="reg-state"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-pincode"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Pin Code*</label
+              >
+              <input
+                type="text"
+                id="reg-pincode"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <!-- Verification Details -->
+            <div>
+              <label
+                for="reg-id-proof"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Aadhaar or PAN Number*</label
+              >
+              <input
+                type="text"
+                id="reg-id-proof"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div class="md:col-span-2">
+              <label
+                for="reg-bank-account"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Bank Account Number*</label
+              >
+              <input
+                type="text"
+                id="reg-bank-account"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-bank-name"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >Bank Name*</label
+              >
+              <input
+                type="text"
+                id="reg-bank-name"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label
+                for="reg-ifsc"
+                class="block text-sm font-medium text-gray-300 mb-1"
+                >IFSC Code*</label
+              >
+              <input
+                type="text"
+                id="reg-ifsc"
+                class="w-full bg-gray-900 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <!-- Terms -->
+          <div class="flex items-start">
+            <input
+              type="checkbox"
+              id="reg-terms"
+              class="mt-1 h-4 w-4 text-blue-600 bg-gray-900 border-gray-600 rounded focus:ring-blue-500"
+            />
+            <label for="reg-terms" class="ml-2 block text-sm text-gray-300">
+              I agree to the
+              <a
+                href="#"
+                data-nav="legal-section"
+                class="text-blue-400 hover:underline"
+                >Terms & Conditions</a
+              >
+              and
+              <a
+                href="#"
+                data-nav="legal-section"
+                class="text-blue-400 hover:underline"
+                >Privacy Policy</a
+              >.
+            </label>
+          </div>
+
+          <button
+            id="register-submit-button"
+            onclick="handleRegister()"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-md text-lg font-medium shadow-lg shadow-blue-500/30 transition duration-300"
+          >
+            Create Account
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Message Modal (for alerts) -->
+    <div
+      id="message-modal"
+      class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden"
+    >
+      <div
+        class="bg-gray-800 border border-gray-700 w-full max-w-md rounded-lg shadow-2xl p-6 text-center"
+      >
+        <div
+          id="message-icon"
+          class="w-12 h-12 mx-auto mb-4 flex items-center justify-center rounded-full bg-gray-700"
+        >
+          <!-- Icon injected by JS -->
+        </div>
+        <h3 id="message-title" class="text-xl font-semibold text-white mb-2">
+          Notification
+        </h3>
+        <p id="message-text" class="text-gray-300 mb-6">
+          This is an alert message.
+        </p>
+        <button
+          onclick="hideModal('message-modal')"
+          class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md font-medium"
+        >
+          OK
+        </button>
+      </div>
+    </div>
+
+    <!-- Lucide Icons init -->
+    <script>
+      lucide.createIcons();
+    </script>
+  </body>
+</html>
